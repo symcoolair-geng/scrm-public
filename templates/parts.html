@@ -1,0 +1,54 @@
+<h2>零部件管理（库存 + 供应周期 + 供应商）</h2>
+
+<div class="card">
+  <table>
+    <tr>
+      <th>编码</th><th>零部件名称</th><th>规格</th><th>类型</th>
+      <th>供应周期(天)</th><th>默认供应商</th><th>当前库存</th>
+    </tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{r.sku}}</td>
+      <td>{{r.name}}</td>
+      <td>{{r.spec}}</td>
+      <td>{% if r.part_type == 'purchased' %}<span class="tag blue">外购件</span>{% else %}<span class="tag orange">加工件</span>{% endif %}</td>
+      <td>{{r.lead_time_days}}</td>
+      <td>{% if r.supplier_name %}{{r.supplier_name}}{% else %}<span class="muted">未设置</span>{% endif %}</td>
+      <td class="{% if r.stock <= 0 %}bad{% endif %}">{{r.stock_f}}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted">供应周期 = 外购件的采购周期 / 加工件的加工周期, 是以后测算交期的依据。<a href="/suppliers">管理供应商</a></p>
+  <p class="muted">📌 <b>零部件件号自动生成规则</b>：按名称自动生成 —— 开头一组词的拼音首字母（取第1个字母）+ 末尾一组词的拼音缩写 + 两位序号。<br>
+  例：<b>示例后视镜外壳</b> → 示例(shì取s) + 外壳(wk) + 01 = <b>swk01</b>。同名零部件自动复用同一件号（多个成品共用时件号统一）。</p>
+</div>
+
+<div class="card">
+  <h2>➕ 新增零部件</h2>
+  <form method="post" action="/parts/add">
+    <div class="form-row"><label>编码(留空自动)</label><input name="sku" placeholder="留空按名称自动生成, 如 swk01"></div>
+    <div class="form-row"><label>零部件名称 *</label><input name="name" required></div>
+    <div class="form-row"><label>规格</label><input name="spec"></div>
+    <div class="form-row"><label>单位</label><input name="unit" value="件"></div>
+    <div class="form-row">
+      <label>类型</label>
+      <select name="part_type">
+        <option value="purchased">外购件</option>
+        <option value="processed">加工件</option>
+      </select>
+    </div>
+    <div class="form-row"><label>供应周期(天)</label><input name="lead_time_days" type="number" value="0"></div>
+    <div class="form-row">
+      <label>默认供应商</label>
+      <select name="default_supplier_id">
+        <option value="">未设置</option>
+        {% for s in suppliers %}
+        <option value="{{s.id}}">{{s.name}}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label>期初库存</label><input name="initial_stock" type="number" step="0.01" placeholder="0"></div>
+    <div class="form-row"><label>备注</label><input name="notes"></div>
+    <button class="btn" type="submit">保存零部件</button>
+  </form>
+</div>

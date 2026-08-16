@@ -1,0 +1,34 @@
+<h2>系统参数设置</h2>
+
+<div class="card">
+  <form method="post" action="/settings/save">
+    <div class="form-row"><label>装配周期(天)</label><input name="assembly_days" type="number" value="{{settings.assembly_days}}"></div>
+    <div class="form-row"><label>缓冲天数</label><input name="buffer_days" type="number" value="{{settings.buffer_days}}"></div>
+    <button class="btn" type="submit">保存参数</button>
+  </form>
+  <p class="muted">
+    📌 <b>装配周期</b>：零部件齐套后，从开始装配到成品完工入库需要的天数。<br>
+    📌 <b>缓冲天数</b>：交期测算额外预留的安全余量（应对意外延误）。<br>
+    <b>交期测算公式</b>：最早可交货日 = 今天 + 缓冲天数 +（成品缺货时需要）装配周期 + 缺口零部件的最长供应周期。
+  </p>
+</div>
+
+<div class="card">
+  <h2>📦 数据备份（每 3 天自动备份）</h2>
+  {% if backup_msg %}<div class="msg ok">{{backup_msg}}</div>{% endif %}
+  <table>
+    <tr><th>上次备份时间</th><td>{{last_backup}}</td></tr>
+    <tr><th>备份文件数量</th><td>{{backup_count}} 个</td></tr>
+    <tr><th>备份文件夹</th><td><code>{{backup_dir}}</code></td></tr>
+    <tr><th>下次自动备份</th><td>{{next_backup}}</td></tr>
+  </table>
+  <form method="post" action="/settings/backup" style="margin-top:12px">
+    <button class="btn green" type="submit">💾 立即备份</button>
+  </form>
+  <p class="muted">
+    📌 自动备份：系统启动时检查，若距上次备份满 <b>3 天</b>自动备份一次；运行期间每小时也会检查。<br>
+    📌 每次备份自动在 <b>backups/备份说明.md</b> 中追加一条记录（备份时间 + 文件名 + 大小）。<br>
+    📌 备份文件是数据库完整快照，恢复方法：停止系统，把最新备份文件复制为 <code>data/scrm.db</code> 后重启。
+  </p>
+</div>
+

@@ -1,0 +1,58 @@
+<h2>订单管理</h2>
+
+<div class="card">
+  <p>
+    状态筛选:
+    <a class="btn gray" href="/orders">全部</a>
+    <a class="btn gray" href="/orders?status=pending">待确认</a>
+    <a class="btn gray" href="/orders?status=confirmed">已确认</a>
+    <a class="btn gray" href="/orders?status=delivered">已交货</a>
+  </p>
+  <table>
+    <tr><th>订单号</th><th>客户</th><th>数量合计</th><th>要求交货</th><th>状态</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{r.order_no}}</td>
+      <td>{{r.customer_name}}</td>
+      <td>{{r.total_qty_f}}</td>
+      <td>{{r.delivery_date}}</td>
+      <td>
+        {% if r.status == 'pending' %}<span class="tag gray">待确认</span>
+        {% elif r.status == 'confirmed' %}<span class="tag blue">已确认</span>
+        {% else %}<span class="tag green">已交货</span>{% endif %}
+      </td>
+      <td><a class="btn gray" href="/orders/detail?id={{r.id}}">详情</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>➕ 新建订单（来自下游主机厂）</h2>
+  <form method="post" action="/orders/add">
+    <div class="form-row">
+      <label>客户 *</label>
+      <select name="customer_id">
+        <option value="">请选择客户</option>
+        {% for c in customers %}
+        <option value="{{c.id}}">{{c.name}}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>成品 *</label>
+      <select name="product_id">
+        <option value="">请选择成品</option>
+        {% for p in products %}
+        <option value="{{p.id}}">{{p.name}} ({{p.sku}})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label>数量 *</label><input name="quantity" type="number" step="0.01" required></div>
+    <div class="form-row"><label>单价(元)</label><input name="price" type="number" step="0.01"></div>
+    <div class="form-row"><label>要求交货 *</label><input name="delivery_date" type="date" required></div>
+    <div class="form-row"><label>备注</label><input name="notes"></div>
+    <button class="btn" type="submit">创建订单</button>
+  </form>
+  <p class="muted">一个订单可以包含多个成品: 先创建, 再到订单详情里继续添加。</p>
+</div>

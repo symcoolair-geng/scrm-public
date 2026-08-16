@@ -1,0 +1,130 @@
+<h2>采购与缺料管理</h2>
+
+{% if msg %}<div class="msg ok">{{msg}}</div>{% endif %}
+
+<div class="card">
+  <h2>🔍 缺料分析（未交货订单的零部件缺口）</h2>
+  <p class="muted">汇总所有未交货订单的零部件需求，扣除现有库存和在途采购/外协，得出缺口。外购件 → 生成采购单；加工件 → 生成外协单。</p>
+  {% if shortages %}
+  <table>
+    <tr><th>零部件</th><th>类型</th><th>需求总量</th><th>现有库存</th><th>在途</th><th>缺口</th><th>供应周期(天)</th><th>默认供应商</th></tr>
+    {% for s in shortages %}
+    <tr>
+      <td>{{s.name}} ({{s.sku}})</td>
+      <td>{% if s.part_type == 'purchased' %}<span class="tag blue">外购件</span>{% else %}<span class="tag orange">加工件</span>{% endif %}</td>
+      <td>{{s.need_f}}</td>
+      <td>{{s.have_f}}</td>
+      <td>{{s.on_order_f}}</td>
+      <td class="bad"><b>{{s.missing_f}}</b></td>
+      <td>{{s.lead_time_days}}</td>
+      <td>{% if s.supplier_name %}{{s.supplier_name}}{% else %}<span class="bad">未设置</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="/procurement/create" style="margin-top:12px">
+    <button class="btn green" type="submit">⚡ 一键生成采购单 / 外协单</button>
+  </form>
+  {% else %}
+  <p class="ok">✅ 目前没有零部件缺口（未交货订单所需零部件，库存加在途都能满足）。</p>
+  {% endif %}
+</div>
+
+<div class="grid">
+  <div class="col">
+    <div class="card">
+      <h2>📋 采购单（对配件供应商）</h2>
+      {% if purchases %}
+      <table>
+        <tr><th>单号</th><th>供应商</th><th>零部件</th><th>数量</th><th>承诺到货</th><th>状态</th><th>备注</th><th></th></tr>
+        {% for r in purchases %}
+        <tr>
+          <td>{{r.po_no}}</td>
+          <td>{{r.supplier_name}}</td>
+          <td>{{r.part_name}} ({{r.part_sku}})</td>
+          <td>{{r.qty_f}}</td>
+          <td>{{r.promise_date}}</td>
+          <td>{% if r.status == 'open' %}<span class="tag orange">在途</span>{% else %}<span class="tag green">已到货</span>{% endif %}</td>
+          <td>{{r.notes}}</td>
+          <td>
+            {% if r.status == 'open' %}
+            <form class="inline" method="post" action="/procurement/receive_po">
+              <input type="hidden" name="po_id" value="{{r.id}}">
+              <button class="btn green" type="submit">到货入库</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p class="muted">暂无采购单。</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>🏭 外协单（对加工供应商）</h2>
+      {% if outsource %}
+      <table>
+        <tr><th>单号</th><th>供应商</th><th>零部件</th><th>数量</th><th>承诺完工</th><th>状态</th><th>备注</th><th></th></tr>
+        {% for r in outsource %}
+        <tr>
+          <td>{{r.os_no}}</td>
+          <td>{{r.supplier_name}}</td>
+          <td>{{r.part_name}} ({{r.part_sku}})</td>
+          <td>{{r.qty_f}}</td>
+          <td>{{r.promise_date}}</td>
+          <td>{% if r.status == 'open' %}<span class="tag orange">在途</span>{% else %}<span class="tag green">已完工</span>{% endif %}</td>
+          <td>{{r.notes}}</td>
+          <td>
+            {% if r.status == 'open' %}
+            <form class="inline" method="post" action="/procurement/receive_os">
+              <input type="hidden" name="os_id" value="{{r.id}}">
+              <button class="btn green" type="submit">完工入库</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p class="muted">暂无外协单。</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>➕ 手工下单（采购单 / 外协单）</h2>
+  <form method="post" action="/procurement/add">
+    <div class="form-row">
+      <label>单类型</label>
+      <select name="otype">
+        <option value="po">采购单（外购件）</option>
+        <option value="os">外协单（加工件）</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>供应商</label>
+      <select name="supplier_id">
+        <option value="">请选择供应商</option>
+        {% for s in suppliers %}
+        <option value="{{s.id}}">{{s.name}}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>零部件</label>
+      <select name="part_id">
+        <option value="">请选择零部件</option>
+        {% for p in parts %}
+        <option value="{{p.id}}">{{p.name}} ({{p.sku}})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label>数量 *</label><input name="quantity" type="number" step="0.01" required></div>
+    <div class="form-row"><label>承诺到货/完工</label><input name="promise_date" type="date"></div>
+    <div class="form-row"><label>备注</label><input name="notes"></div>
+    <button class="btn" type="submit">保存单据</button>
+  </form>
+</div>

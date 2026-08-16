@@ -1,0 +1,60 @@
+<h2>交货确认 - {{order.order_no}}</h2>
+
+<div class="card">
+  <table>
+    <tr><th>客户</th><td>{{order.customer_name}}</td></tr>
+    <tr><th>要求交货</th><td class="warn">{{order.delivery_date}}</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>⏱ 交期测算（BOM + 零部件供应周期）</h2>
+  <table>
+    <tr><th>成品库存</th><td>{% if estimate.product_short %}<span class="bad">❌ 部分成品库存不足，需要生产</span>{% else %}<span class="ok">✅ 成品库存充足，可直接发货</span>{% endif %}</td></tr>
+    <tr><th>缺口零部件</th><td>
+      {% if estimate.missing_parts %}
+        {% for p in estimate.missing_parts %}{{p.name}} ({{p.sku}}) 缺 {{p.missing_f}}·供应周期 {{p.lead}} 天；{% endfor %}
+      {% else %}<span class="ok">无</span>{% endif %}
+    </td></tr>
+    <tr><th>预计最早交货日</th><td><b>{{estimate.estimate_date}}</b>（从现在起 {{estimate.days}} 天）</td></tr>
+    <tr><th>客户要求交期</th><td>{{order.delivery_date}}</td></tr>
+    <tr><th>结论</th><td>{% if estimate.can_meet %}<span class="ok">✅ 可以按期交货</span>{% else %}<span class="bad">⚠️ 预计延期 {{estimate.delay_days}} 天，需催料或与客户沟通</span>{% endif %}</td></tr>
+  </table>
+  <p class="muted"><a href="/settings">调整装配周期/缓冲天数</a></p>
+</div>
+
+<div class="card">
+  <h2>🔍 库存检查结果</h2>
+  <table>
+    <tr><th>类型</th><th>物料</th><th>需要数量</th><th>现有库存</th><th>是否充足</th></tr>
+    {% for c in checks %}
+    <tr>
+      <td>{% if c.kind == '成品' %}<span class="tag blue">成品</span>{% else %}<span class="tag orange">零部件</span>{% endif %}</td>
+      <td>{{c.name}}</td>
+      <td>{{c.need_f}}</td>
+      <td>{{c.have_f}}</td>
+      <td>{% if c.enough %}<span class="ok">✅ 充足</span>{% else %}<span class="bad">❌ 缺 {{c.short_f}}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if ok %}
+<div class="card">
+  <h2>✅ 库存充足，可以交货</h2>
+  <p class="muted">确认后系统将: 扣减成品库存、按 BOM 扣减零部件库存、记录流水、生成发货单、订单标记为已交货。</p>
+  <form method="post" action="/delivery/confirm">
+    <input type="hidden" name="order_id" value="{{order.id}}">
+    <div class="form-row"><label>物流单号</label><input name="logistics_no" placeholder="如: 顺丰 SF1234567890"></div>
+    <div class="form-row"><label>备注</label><input name="notes"></div>
+    <button class="btn green" type="submit">✔ 确认交货并扣减库存</button>
+  </form>
+</div>
+{% else %}
+<div class="card">
+  <h2 class="bad">❌ 库存不足，不能交货</h2>
+  <p>请先到 <a class="btn gray" href="/inventory">库存页面</a> 补充库存（入库调整），再回来确认交货。</p>
+</div>
+{% endif %}
+
+<p><a class="btn gray" href="/delivery">返回交货列表</a></p>

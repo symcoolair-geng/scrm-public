@@ -1,0 +1,22 @@
+<h2>编辑客户 - {{c.name}}</h2>
+
+<div class="card">
+  <form method="post" action="/customers/update">
+    <input type="hidden" name="id" value="{{c.id}}">
+    <div class="form-row"><label>客户名称 *</label><input name="name" value="{{c.name}}" required></div>
+    <div class="form-row">
+      <label>客户类型</label>
+      <select name="customer_type">
+        <option value="small" {% if c.customer_type == 'small' %}selected{% endif %}>散客</option>
+        <option value="big" {% if c.customer_type == 'big' %}selected{% endif %}>老客户</option>
+      </select>
+    </div>
+    <div class="form-row"><label>采购经理/联系人</label><input name="contact_person" value="{{c.contact_person}}"></div>
+    <div class="form-row"><label>电话</label><input name="phone" value="{{c.phone}}"></div>
+    <div class="form-row"><label>地址</label><input name="address" value="{{c.address}}"></div>
+    <div class="form-row"><label>账期</label><input name="payment_terms" value="{{c.payment_terms}}" placeholder="如: 月结30天"></div>
+    <div class="form-row"><label>备注</label><input name="notes" value="{{c.notes}}"></div>
+    <button class="btn" type="submit">保存修改</button>
+    <a class="btn gray" href="/customers">返回客户列表</a>
+  </form>
+</div>

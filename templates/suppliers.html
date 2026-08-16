@@ -1,0 +1,36 @@
+<h2>供应商管理（配件供应商 / 加工供应商）</h2>
+
+<div class="card">
+  <table>
+    <tr><th>名称</th><th>类型</th><th>联系人</th><th>电话</th><th>地址</th><th>备注</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{r.name}}</td>
+      <td>{% if r.supplier_type == 'parts' %}<span class="tag blue">配件供应商</span>{% else %}<span class="tag orange">加工供应商</span>{% endif %}</td>
+      <td>{{r.contact_person}}</td>
+      <td>{{r.phone}}</td>
+      <td>{{r.address}}</td>
+      <td>{{r.notes}}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>➕ 新增供应商</h2>
+  <form method="post" action="/suppliers/add">
+    <div class="form-row"><label>供应商名称 *</label><input name="name" required></div>
+    <div class="form-row">
+      <label>类型</label>
+      <select name="supplier_type">
+        <option value="parts">配件供应商</option>
+        <option value="processing">加工供应商</option>
+      </select>
+    </div>
+    <div class="form-row"><label>联系人</label><input name="contact_person"></div>
+    <div class="form-row"><label>电话</label><input name="phone"></div>
+    <div class="form-row"><label>地址</label><input name="address"></div>
+    <div class="form-row"><label>备注</label><input name="notes"></div>
+    <button class="btn" type="submit">保存供应商</button>
+  </form>
+</div>

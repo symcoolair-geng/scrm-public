@@ -1,0 +1,53 @@
+<h2>工作台</h2>
+
+<div class="card">
+  <table>
+    <tr><th>客户数</th><th>订单总数</th><th>进行中订单</th><th>已交货</th><th>零部件种类</th></tr>
+    <tr>
+      <td>{{stats.customers}} 家</td>
+      <td>{{stats.orders}} 单</td>
+      <td>{{stats.pending}} 单</td>
+      <td>{{stats.delivered}} 单</td>
+      <td>{{stats.parts}} 种</td>
+    </tr>
+  </table>
+</div>
+
+{% if due %}
+<div class="card">
+  <h2>⏰ 待交货订单（含逾期，系统自动检查库存）</h2>
+  <table>
+    <tr><th>订单号</th><th>客户</th><th>要求交货</th><th>状态</th><th>库存检查结果</th><th></th></tr>
+    {% for o in due %}
+    <tr>
+      <td><a href="/orders/detail?id={{o.id}}">{{o.order_no}}</a></td>
+      <td>{{o.customer_name}}</td>
+      <td class="{% if o.overdue %}bad{% else %}warn{% endif %}">{{o.delivery_date}} {% if o.overdue %}(已逾期){% endif %}</td>
+      <td>{{o.status_cn}}</td>
+      <td>{% if o.can_deliver %}<span class="ok">✅ 可以交货</span>{% else %}<span class="bad">❌ 库存不足</span>{% endif %}</td>
+      <td><a class="btn green" href="/delivery/confirm?id={{o.id}}">去交货</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>最近订单</h2>
+  <table>
+    <tr><th>订单号</th><th>客户</th><th>要求交货</th><th>状态</th><th></th></tr>
+    {% for o in recent %}
+    <tr>
+      <td>{{o.order_no}}</td>
+      <td>{{o.customer_name}}</td>
+      <td>{{o.delivery_date}}</td>
+      <td>{{o.status_cn}}</td>
+      <td><a class="btn gray" href="/orders/detail?id={{o.id}}">详情</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card muted">
+  提示: 这是原型系统, 已自动导入示例数据。想清空重来, 删除 <b>data/scrm.db</b> 文件后重新启动即可。
+</div>

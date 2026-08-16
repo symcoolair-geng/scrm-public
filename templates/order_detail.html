@@ -1,0 +1,79 @@
+<h2>订单详情 - {{order.order_no}}</h2>
+
+<div class="card">
+  <table>
+    <tr><th>客户</th><td>{{order.customer_name}}（{% if order.customer_type == 'big' %}老客户{% else %}散客{% endif %}）</td></tr>
+    <tr><th>电话</th><td>{{order.phone}}</td></tr>
+    <tr><th>账期</th><td>{{order.payment_terms}}</td></tr>
+    <tr><th>要求交货</th><td class="warn">{{order.delivery_date}}</td></tr>
+    <tr><th>状态</th><td>{{order.status_cn}}</td></tr>
+    <tr><th>备注</th><td>{{order.notes}}</td></tr>
+  </table>
+  <p style="margin-top:12px">
+    {% if order.status == 'pending' %}
+    <form class="inline" method="post" action="/orders/confirm">
+      <input type="hidden" name="order_id" value="{{order.id}}">
+      <button class="btn" type="submit">确认订单</button>
+    </form>
+    {% endif %}
+    {% if order.status != 'delivered' %}
+    <a class="btn green" href="/delivery/confirm?id={{order.id}}">去交货（系统检查库存）</a>
+    {% endif %}
+    <a class="btn gray" href="/orders">返回订单列表</a>
+  </p>
+</div>
+
+<div class="card">
+  <h2>⏱ 交期测算（BOM + 零部件供应周期）</h2>
+  <table>
+    <tr><th>成品库存</th><td>{% if estimate.product_short %}<span class="bad">❌ 部分成品库存不足，需要生产</span>{% else %}<span class="ok">✅ 成品库存充足，可直接发货</span>{% endif %}</td></tr>
+    <tr><th>装配周期</th><td>{{estimate.assembly_days}} 天</td></tr>
+    <tr><th>缺口零部件</th><td>
+      {% if estimate.missing_parts %}
+        {% for p in estimate.missing_parts %}{{p.name}} ({{p.sku}}) 缺 {{p.missing_f}}·供应周期 {{p.lead}} 天；{% endfor %}
+      {% else %}<span class="ok">无</span>{% endif %}
+    </td></tr>
+    <tr><th>预计最早交货日</th><td><b>{{estimate.estimate_date}}</b>（从现在起 {{estimate.days}} 天）</td></tr>
+    <tr><th>客户要求交期</th><td>{{order.delivery_date}}</td></tr>
+    <tr><th>结论</th><td>{% if estimate.can_meet %}<span class="ok">✅ 可以按期交货</span>{% else %}<span class="bad">⚠️ 预计延期 {{estimate.delay_days}} 天，需催料或与客户沟通</span>{% endif %}</td></tr>
+  </table>
+  <p class="muted"><a href="/settings">调整装配周期/缓冲天数</a> ｜ 缺料时到 <a href="/procurement">采购/缺料</a> 页一键生成采购/外协单</p>
+</div>
+
+<div class="card">
+  <h2>订单明细</h2>
+  <p class="muted">📌 主件号 = 最大客户标准件号；客户件号 = 该客户登记过的件号（未登记则为主件号）。</p>
+  <table>
+    <tr><th>成品</th><th>主件号*</th><th>客户件号</th><th>规格</th><th>数量</th><th>单价(元)</th></tr>
+    {% for it in items %}
+    <tr>
+      <td>{{it.product_name}}</td>
+      <td><b>{{it.sku}}</b></td>
+      <td>{% if it.customer_part_no and it.customer_part_no != it.sku %}<b>{{it.customer_part_no}}</b>{% else %}{{it.customer_part_no}}{% endif %}</td>
+      <td>{{it.spec}}</td>
+      <td>{{it.qty_f}} {{it.unit}}</td>
+      <td>{{it.price_f}}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if order.status != 'delivered' %}
+<div class="card">
+  <h2>➕ 继续添加成品</h2>
+  <form method="post" action="/orders/additem">
+    <input type="hidden" name="order_id" value="{{order.id}}">
+    <div class="form-row">
+      <label>成品</label>
+      <select name="product_id">
+        {% for p in products %}
+        <option value="{{p.id}}">{{p.name}} ({{p.sku}})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label>数量</label><input name="quantity" type="number" step="0.01" required></div>
+    <div class="form-row"><label>单价(元)</label><input name="price" type="number" step="0.01"></div>
+    <button class="btn" type="submit">添加到订单</button>
+  </form>
+</div>
+{% endif %}

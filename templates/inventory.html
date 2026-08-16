@@ -1,0 +1,395 @@
+<h2>库存总览（成品 + 零部件）</h2>
+
+<style>
+  .clickable { cursor:pointer; color:#1d4ed8; }
+  .clickable:hover { text-decoration:underline; }
+  .beyond-top10 { display:none; }
+  #sku_search { width:220px; }
+  /* 到期提醒: 有到期/逾期未交货订单的物料用淡蓝色标出 */
+  table tr.due td { background:#dbeafe !important; }
+  .due-icon { cursor:help; }
+  .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:100;
+           align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
+  .modal.open { display:flex; }
+  .modal-box { background:#fff; border-radius:10px; padding:20px 24px; max-width:660px; width:100%;
+               max-height:82vh; overflow:auto; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .modal-box h2 { margin-top:0; }
+</style>
+
+{% if has_due %}
+<div class="card" style="background:#eff6ff; border:1px solid #bfdbfe">
+  <p style="margin:0">🔵 <b>{{due_product_count}}</b> 个成品、<b>{{due_part_count}}</b> 种零部件有<b>到期/逾期未交货订单</b>（下方淡蓝色标记）。
+  请到 <a class="btn mini" href="/delivery">「交货」页</a> 确认交货 —— 交货后淡蓝色自动消失，并扣减对应的成品与零部件库存。</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="form-row" style="margin:0">
+    <label style="width:auto">🔍 件号查询:</label>
+    <input id="sku_search" placeholder="输入件号或名称, 如 10001" onkeyup="filterProducts()">
+    <button class="btn" onclick="openModal('modal-entry')">📦 手动录入库存</button>
+    <button class="btn green" onclick="openModal('modal-import')">📥 导入库存表格</button>
+    <span class="muted">输入件号直接定位；点击成品名称查看其零部件库存</span>
+    <span id="search-hint" class="muted"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📦 成品库存（默认显示最常用的 10 项，共 {{product_total}} 项）</h2>
+  <table>
+    <tr><th>主件号*</th><th>成品名称</th><th>库存</th><th>入库 / 出库</th></tr>
+    {% for r in products %}
+    <tr class="product-row {% if r.beyond_top10 %}beyond-top10{% endif %}{% if r.due %} due{% endif %}" data-search="{{r.search_text}}">
+      <td><b>{{r.sku}}</b></td>
+      <td class="clickable" data-pid="{{r.id}}" data-name="{{r.name}}"
+          onclick="showPartsFor(this)" title="点击查看该成品的零部件库存">{% if r.due %}🔵 {% endif %}📦 {{r.name}}</td>
+      <td class="{% if r.stock <= 0 %}bad{% endif %}">{{r.stock_f}} {{r.unit}}</td>
+      <td>
+        <form class="inline" method="post" action="/stock/adjust">
+          <input type="hidden" name="item_type" value="product">
+          <input type="hidden" name="item_id" value="{{r.id}}">
+          <input name="change_qty" type="number" step="0.01" placeholder="数量" style="width:70px" required>
+          <button class="btn mini green" name="direction" value="in">入库</button>
+          <button class="btn mini red" name="direction" value="out">出库</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if product_rest > 0 %}
+  <p class="muted"><a href="javascript:void(0)" onclick="toggleAllProducts()" id="toggle-all-link">展开显示其余 {{product_rest}} 项物料</a></p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>🔩 零部件库存<span id="parts-banner" class="muted"></span></h2>
+  <div class="form-row" style="margin:0 0 10px">
+    <label style="width:auto">🔍 零部件查询:</label>
+    <input id="sku_search_part" placeholder="输入件号或名称, 如 djp01" onkeyup="filterParts()">
+    <span id="parts-search-hint" class="muted"></span>
+  </div>
+  <table id="parts-table">
+    <tr><th>编码</th><th>零部件名称</th><th>库存</th><th>入库 / 出库</th></tr>
+    {% for r in parts %}
+    <tr data-pids="{{r.product_ids}}" data-search="{{r.search_text}}" data-name-bag="{{r.name_bag}}" class="{% if r.due %}due{% endif %}">
+      <td><b>{{r.sku}}</b></td>
+      <td>{% if r.due %}🔵 {% endif %}{{r.name}}</td>
+      <td class="{% if r.stock <= 0 %}bad{% endif %}">{{r.stock_f}} {{r.unit}}</td>
+      <td>
+        <form class="inline" method="post" action="/stock/adjust">
+          <input type="hidden" name="item_type" value="part">
+          <input type="hidden" name="item_id" value="{{r.id}}">
+          <input name="change_qty" type="number" step="0.01" placeholder="数量" style="width:70px" required>
+          <button class="btn mini green" name="direction" value="in">入库</button>
+          <button class="btn mini red" name="direction" value="out">出库</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted"><a href="javascript:void(0)" onclick="clearPartsFilter()" id="clear-parts" style="display:none">↩ 清除筛选，显示全部零部件</a></p>
+</div>
+
+<div class="card">
+  <h2>📜 最近出入库流水</h2>
+  <table>
+    <tr><th>时间</th><th>类型</th><th>物料</th><th>变动</th><th>原因</th><th>关联单号</th></tr>
+    {% for m in movements %}
+    <tr>
+      <td>{{m.created_at}}</td>
+      <td>{% if m.item_type == 'product' %}成品{% else %}零部件{% endif %}</td>
+      <td>{{m.name}}</td>
+      <td class="{% if m.change_qty < 0 %}bad{% else %}ok{% endif %}">{{m.change_f}}</td>
+      <td>{{m.reason}}</td>
+      <td>{{m.ref_no}}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<!-- ============ 弹窗1: 手动录入库存 (成品/零部件) ============ -->
+<div id="modal-entry" class="modal {% if modal_entry.open %}open{% endif %}">
+  <div class="modal-box">
+    <h2>📦 手动录入库存</h2>
+    {% if modal_entry.msg %}<div class="msg {{modal_entry.msg_type}}">{{modal_entry.msg}}</div>{% endif %}
+
+    <form method="post" action="/stock/entry">
+      <div class="form-row">
+        <label>物料类型</label>
+        <select name="item_type" onchange="autoFillName()">
+          <option value="product" {% if modal_entry.item_type == 'product' %}selected{% endif %}>成品</option>
+          <option value="part" {% if modal_entry.item_type == 'part' %}selected{% endif %}>零部件</option>
+        </select>
+      </div>
+      <div class="form-row"><label>件号</label><input name="sku" id="entry-sku" value="{{modal_entry.sku}}" placeholder="成品必填 / 零部件留空按名称自动生成" oninput="autoFillName()"></div>
+      <div class="form-row"><label>名称</label><input name="name" id="entry-name" value="{{modal_entry.name}}" placeholder="已有件号自动带出；新件号需填写名称"><span id="sku-hint" class="muted"></span></div>
+      <div class="form-row"><label>数量 *</label><input name="quantity" type="number" step="0.01" value="{{modal_entry.quantity}}" required></div>
+      <div class="form-row">
+        <label>方向</label>
+        <select name="direction">
+          <option value="in">入库</option>
+          <option value="out">出库</option>
+        </select>
+      </div>
+      <button class="btn" type="submit">录入库存</button>
+    </form>
+
+    {% if modal_entry.item_type == 'part' %}
+    <!-- ===== 零部件: 信息卡 ===== -->
+    {% if modal_entry.part %}
+    <div class="card" style="margin-top:14px">
+      <table>
+        <tr><th>零部件编码</th><td><b>{{modal_entry.part.sku}}</b></td></tr>
+        <tr><th>名称</th><td>{{modal_entry.part.name}}</td></tr>
+        <tr><th>类型</th><td>{% if modal_entry.part.part_type == 'purchased' %}<span class="tag blue">外购件</span>{% else %}<span class="tag orange">加工件</span>{% endif %}</td></tr>
+        <tr><th>供应周期</th><td>{{modal_entry.part.lead_time_days}} 天</td></tr>
+        <tr><th>默认供应商</th><td>{{modal_entry.part.supplier_name}}</td></tr>
+        <tr><th>当前库存</th><td class="{% if modal_entry.part.stock <= 0 %}bad{% endif %}">{{modal_entry.part.stock_f}} {{modal_entry.part.unit}}</td></tr>
+        <tr>
+          <th>所属成品</th>
+          <td>
+            <a href="javascript:void(0)" onclick="toggleUsedIn()">🔗 映射/查看该零部件所属的成品（点此展开）</a>
+            <div id="used-in-list" style="display:none; margin-top:8px">
+              {% if modal_entry.used_in %}
+              <table>
+                <tr><th>成品件号</th><th>名称</th><th>单件用量</th></tr>
+                {% for u in modal_entry.used_in %}
+                <tr><td>{{u.sku}}</td><td>{{u.name}}</td><td>{{u.qty_f}}</td></tr>
+                {% endfor %}
+              </table>
+              {% else %}
+              <p class="muted">该零部件还未映射到任何成品。添加映射：</p>
+              <form method="post" action="/stock/entry/addpart">
+                <input type="hidden" name="item_type" value="part">
+                <input type="hidden" name="part_id" value="{{modal_entry.part.id}}">
+                <select name="product_id">
+                  {% for p in products %}
+                  <option value="{{p.id}}">{{p.name}} ({{p.sku}})</option>
+                  {% endfor %}
+                </select>
+                <input name="qty_per_unit" type="number" step="0.01" value="1" style="width:60px"> 个/件
+                <button class="btn mini" type="submit">添加映射</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      </table>
+    </div>
+    {% endif %}
+    {% else %}
+    <!-- ===== 成品: 信息卡 ===== -->
+    {% if modal_entry.product %}
+    <div class="card" style="margin-top:14px">
+      <table>
+        <tr><th>主件号*</th><td><b>{{modal_entry.product.sku}}</b></td></tr>
+        <tr><th>成品名称</th><td>{{modal_entry.product.name}}</td></tr>
+        <tr><th>当前库存</th><td class="{% if modal_entry.product.stock <= 0 %}bad{% endif %}">{{modal_entry.product.stock_f}} {{modal_entry.product.unit}}</td></tr>
+        {% if modal_entry.aliases %}
+        <tr>
+          <th>其他客户件号</th>
+          <td>
+            <a href="javascript:void(0)" onclick="toggleAliases()">📌 客户件号备注（点此显示/隐藏）</a>
+            <span id="aliases-list" style="display:none">
+              {% for a in modal_entry.aliases %}{{a.customer_name}} = <b>{{a.customer_part_no}}</b>；{% endfor %}
+            </span>
+          </td>
+        </tr>
+        {% endif %}
+        <tr>
+          <th>零部件数据</th>
+          <td>
+            <a href="javascript:void(0)" onclick="toggleParts()">🔗 映射/查看该成品的零部件数据（点此展开）</a>
+            <div id="parts-mapping" style="display:none; margin-top:8px">
+              {% if modal_entry.parts %}
+              <table>
+                <tr><th>零部件编码</th><th>名称</th><th>单件用量</th><th>当前库存</th></tr>
+                {% for p in modal_entry.parts %}
+                <tr><td>{{p.sku}}</td><td>{{p.name}}</td><td>{{p.qty_f}}</td><td>{{p.stock_f}}</td></tr>
+                {% endfor %}
+              </table>
+              {% else %}
+              <p class="muted">该成品尚未配置零部件。添加映射：</p>
+              <form method="post" action="/stock/entry/addpart">
+                <input type="hidden" name="item_type" value="product">
+                <input type="hidden" name="product_id" value="{{modal_entry.product.id}}">
+                <select name="part_id">
+                  {% for p in parts %}
+                  <option value="{{p.id}}">{{p.name}} ({{p.sku}})</option>
+                  {% endfor %}
+                </select>
+                <input name="qty_per_unit" type="number" step="0.01" value="1" style="width:60px"> 个/件
+                <button class="btn mini" type="submit">添加映射</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      </table>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <p style="margin-top:14px"><a class="btn gray" href="javascript:void(0)" onclick="closeModal('modal-entry')">关闭</a></p>
+  </div>
+</div>
+
+<!-- ============ 弹窗2: 从表格导入库存 ============ -->
+<div id="modal-import" class="modal {% if modal_import.open %}open{% endif %}">
+  <div class="modal-box">
+    <h2>📥 从表格导入库存</h2>
+    {% if modal_import.error %}<div class="msg err">{{modal_import.error}}</div>{% endif %}
+    {% if modal_import.result %}
+    <div class="msg ok">
+      导入完成：共 {{modal_import.result.total}} 条，
+      新建成品 <b>{{modal_import.result.created}}</b> 个，
+      覆盖库存 <b>{{modal_import.result.updated}}</b> 个，
+      {% if modal_import.result.cleared %}清零（文件外物料）<b>{{modal_import.result.cleared}}</b> 个，{% endif %}
+      跳过 {{modal_import.result.skipped}} 行（无件号或数量无效）。
+    </div>
+    {% endif %}
+    <form method="post" action="/stock/import" enctype="multipart/form-data">
+      <div class="form-row">
+        <label>导入到</label>
+        <select name="item_type">
+          <option value="product" {% if modal_import.item_type == 'product' %}selected{% endif %}>成品库存</option>
+          <option value="part" {% if modal_import.item_type == 'part' %}selected{% endif %}>零部件库存</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>选择表格文件</label>
+        <input type="file" name="file" accept=".csv,.xlsx,.txt" required>
+      </div>
+      <div class="form-row">
+        <label> </label>
+        <label><input type="checkbox" name="zero_out" value="1" checked> 覆盖模式：以文件为准，<b>文件中没有的物料库存清零</b>（与外界数据源保持完全一致）</label>
+      </div>
+      <p class="muted">
+        📌 支持 CSV / 文本 / Excel(.xlsx) 文件（系统内置解析，无需安装软件）。<br>
+        📌 只需包含 <b>件号、物料名称、库存数量</b> 三列，其他列自动忽略；表头会自动识别（件号/编码、名称/品名、库存/数量）。<br>
+        📌 <b>覆盖模式</b>：文件中的物料库存直接覆盖为表格数量（件号不存在则自动新建档案）；勾选后，文件中没有的物料库存清零，保证系统与外界数据源完全一致。
+      </p>
+      <button class="btn green" type="submit">开始导入</button>
+    </form>
+    <p style="margin-top:14px"><a class="btn gray" href="javascript:void(0)" onclick="closeModal('modal-import')">关闭</a></p>
+  </div>
+</div>
+
+<script>
+// 弹窗开关
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function toggleAliases() {
+  var el = document.getElementById('aliases-list');
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+function toggleParts() {
+  var el = document.getElementById('parts-mapping');
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+function toggleUsedIn() {
+  var el = document.getElementById('used-in-list');
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+
+// 件号自动带出名称: 输入件号/切换类型时, 若已存在则自动填名称
+var PRODUCT_NAMES = { {% for p in products %}"{{p.sku}}": "{{p.name}}", {% endfor %} };
+var PART_NAMES = { {% for p in parts %}"{{p.sku}}": "{{p.name}}", {% endfor %} };
+function autoFillName() {
+  var sku = document.getElementById('entry-sku').value.trim();
+  var itype = document.querySelector('#modal-entry select[name="item_type"]').value;
+  var map = itype === 'part' ? PART_NAMES : PRODUCT_NAMES;
+  var hint = document.getElementById('sku-hint');
+  if (map[sku]) {
+    document.getElementById('entry-name').value = map[sku];
+    hint.innerHTML = ' ✓ 已存在，按现有档案录入';
+    hint.className = 'ok';
+  } else if (sku) {
+    hint.innerHTML = ' 新件号：填写名称后提交将自动新建';
+    hint.className = 'muted';
+  } else {
+    hint.innerHTML = '';
+  }
+}
+
+// 名称标准化与字符集合指纹 (与文字顺序无关): 用于"自动纠正"匹配
+function normForSearch(s) {
+  return (s || '').toLowerCase().replace(/[\s()（）\[\]【】{}《》<>"'“”‘’,，、;；:：\-—_/]+/g, '');
+}
+function bagForSearch(s) { return normForSearch(s).split('').sort().join(''); }
+
+// 4. 件号查询: 输入件号/名称直接筛选并定位到成品 (名称顺序不同也会自动纠正匹配)
+function filterProducts() {
+  var q = document.getElementById('sku_search').value.trim();
+  var qnorm = normForSearch(q);
+  var qbag = bagForSearch(q);
+  var bagHit = false, first = null;
+  document.querySelectorAll('.product-row').forEach(function (tr) {
+    var subHit = !qnorm || normForSearch(tr.getAttribute('data-search')).indexOf(qnorm) !== -1;
+    var bagHitRow = !!qnorm && !subHit && tr.getAttribute('data-name-bag') === qbag;
+    if (bagHitRow) bagHit = true;
+    var hit = !qnorm || subHit || bagHitRow;
+    if (q) {
+      tr.style.display = hit ? '' : 'none';
+      if (hit && !first) first = tr;
+    } else {
+      // 恢复默认: 前 10 项显示, 其余隐藏
+      tr.style.display = tr.classList.contains('beyond-top10') ? 'none' : '';
+    }
+  });
+  document.getElementById('search-hint').textContent = bagHit ? '（已按名称自动纠正：文字顺序不同）' : '';
+  if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// 零部件查询: 同样支持名称顺序纠正匹配
+function filterParts() {
+  var q = document.getElementById('sku_search_part').value.trim();
+  var qnorm = normForSearch(q);
+  var qbag = bagForSearch(q);
+  var bagHit = false;
+  document.querySelectorAll('#parts-table tr[data-pids]').forEach(function (tr) {
+    var subHit = !qnorm || normForSearch(tr.getAttribute('data-search')).indexOf(qnorm) !== -1;
+    var bagHitRow = !!qnorm && !subHit && tr.getAttribute('data-name-bag') === qbag;
+    if (bagHitRow) bagHit = true;
+    tr.style.display = (!qnorm || subHit || bagHitRow) ? '' : 'none';
+  });
+  document.getElementById('parts-search-hint').textContent = bagHit ? '（已按名称自动纠正：文字顺序不同）' : '';
+  if (q) {  // 搜索时清掉"点击成品联动"的状态, 避免混淆
+    document.getElementById('parts-banner').innerHTML = '';
+    document.getElementById('clear-parts').style.display = 'none';
+  }
+}
+
+// 3. 展开/收起其余成品
+function toggleAllProducts() {
+  var shown = document.getElementById('toggle-all-link').textContent.indexOf('展开') !== -1;
+  document.querySelectorAll('.beyond-top10').forEach(function (tr) {
+    tr.style.display = shown ? '' : 'none';
+  });
+  document.getElementById('toggle-all-link').textContent = shown ? '收起，只显示最常用的10项' : '展开显示其余物料';
+}
+
+// 5. 点击成品 -> 零部件库存只显示该成品的零部件
+function showPartsFor(el) {
+  var pid = Number(el.getAttribute('data-pid'));
+  var name = el.getAttribute('data-name');
+  document.querySelectorAll('#parts-table tr[data-pids]').forEach(function (tr) {
+    var pids = (tr.getAttribute('data-pids') || '').split(',').filter(Boolean).map(Number);
+    tr.style.display = pids.indexOf(pid) !== -1 ? '' : 'none';
+  });
+  document.getElementById('parts-banner').innerHTML = ' · 正在显示「' + name + '」的零部件（点击其他成品可切换）';
+  document.getElementById('clear-parts').style.display = '';
+  document.getElementById('parts-banner').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  // 清空零部件查询框, 避免两个筛选叠加
+  document.getElementById('sku_search_part').value = '';
+  document.getElementById('parts-search-hint').textContent = '';
+}
+
+function clearPartsFilter() {
+  document.querySelectorAll('#parts-table tr[data-pids]').forEach(function (tr) { tr.style.display = ''; });
+  document.getElementById('parts-banner').innerHTML = '';
+  document.getElementById('clear-parts').style.display = 'none';
+  document.getElementById('sku_search_part').value = '';
+  document.getElementById('parts-search-hint').textContent = '';
+}
+</script>

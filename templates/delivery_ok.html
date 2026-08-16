@@ -1,0 +1,28 @@
+<h2>🎉 交货成功！</h2>
+
+<div class="card">
+  <table>
+    <tr><th>订单号</th><td>{{order.order_no}}</td></tr>
+    <tr><th>客户</th><td>{{order.customer_name}}</td></tr>
+    <tr><th>状态</th><td><span class="tag green">已交货</span></td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>本次扣减明细（成品 + 零部件）</h2>
+  <table>
+    <tr><th>类型</th><th>物料</th><th>扣减数量</th></tr>
+    {% for c in checks %}
+    <tr>
+      <td>{% if c.kind == '成品' %}成品{% else %}零部件{% endif %}</td>
+      <td>{{c.name}}</td>
+      <td class="bad">-{{c.need_f}}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<p>
+  <a class="btn" href="/delivery">继续交货</a>
+  <a class="btn gray" href="/orders">返回订单</a>
+</p>

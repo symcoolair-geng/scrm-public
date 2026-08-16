@@ -1,0 +1,34 @@
+<h2>成品与库存（主件号 = 最大客户标准件号）</h2>
+
+<div class="card">
+  <p class="muted">📌 <b>件号规则</b>：同一物料各客户件号不同，一律以<b>主件号</b>登记（下方"编码"列）；其他客户件号在「件号对照」里登记，下订单时自动带出。</p>
+  <table>
+    <tr><th>主件号*</th><th>成品名称</th><th>规格</th><th>单位</th><th>售价(元)</th><th>当前库存</th><th>件号对照</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><b>{{r.sku}}</b></td>
+      <td>{{r.name}}</td>
+      <td>{{r.spec}}</td>
+      <td>{{r.unit}}</td>
+      <td>{{r.default_price}}</td>
+      <td class="{% if r.stock <= 0 %}bad{% endif %}">{{r.stock_f}}</td>
+      <td><a href="/products/aliases?product_id={{r.id}}">管理 ({{r.alias_count}})</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted">入库/出库调整请到「库存」页面操作。</p>
+</div>
+
+<div class="card">
+  <h2>➕ 新建成品</h2>
+  <form method="post" action="/products/add">
+    <div class="form-row"><label>主件号**</label><input name="sku" required placeholder="如 10001"></div>
+    <div class="form-row"><label>成品名称 *</label><input name="name" required></div>
+    <div class="form-row"><label>规格型号</label><input name="spec"></div>
+    <div class="form-row"><label>单位</label><input name="unit" value="件"></div>
+    <div class="form-row"><label>售价(元)</label><input name="price" type="number" step="0.01"></div>
+    <div class="form-row"><label>期初库存</label><input name="initial_stock" type="number" step="0.01" placeholder="0"></div>
+    <div class="form-row"><label>备注</label><input name="notes"></div>
+    <button class="btn" type="submit">保存成品</button>
+  </form>
+</div>

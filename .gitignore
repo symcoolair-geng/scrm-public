@@ -1,0 +1,11 @@
+# 排除不需要上传的内容
+# 运行时数据与备份 (自动生成, 不应进仓库)
+data/
+backups/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# macOS 系统文件
+.DS_Store

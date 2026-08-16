@@ -1,0 +1,56 @@
+<h2>客户管理（共 {{total}} 家）</h2>
+
+<div class="grid">
+  <div class="col">
+    <div class="card">
+      <h2>🏢 老客户（{{big_count}}）</h2>
+      <table>
+        <tr><th>名称</th><th>采购经理/联系人</th><th>电话</th><th>账期</th><th>订单数</th></tr>
+        {% for c in big %}
+        <tr>
+          <td><span class="tag big">老客户</span> {{c.name}}</td>
+          <td>{{c.contact_person}} <a class="btn mini" href="/customers/edit?id={{c.id}}">编辑</a></td>
+          <td>{{c.phone}}</td>
+          <td>{{c.payment_terms}}</td>
+          <td>{{c.order_count}}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>🏪 散客（{{small_count}}）</h2>
+      <table>
+        <tr><th>名称</th><th>采购经理/联系人</th><th>电话</th><th>订单数</th></tr>
+        {% for c in small %}
+        <tr>
+          <td><span class="tag small">散客</span> {{c.name}}</td>
+          <td>{{c.contact_person}} <a class="btn mini" href="/customers/edit?id={{c.id}}">编辑</a></td>
+          <td>{{c.phone}}</td>
+          <td>{{c.order_count}}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>➕ 新增客户</h2>
+  <form method="post" action="/customers/add">
+    <div class="form-row"><label>客户名称 *</label><input name="name" required></div>
+    <div class="form-row">
+      <label>客户类型</label>
+      <select name="customer_type">
+        <option value="small">散客</option>
+        <option value="big">老客户</option>
+      </select>
+    </div>
+    <div class="form-row"><label>采购经理/联系人</label><input name="contact_person"></div>
+    <div class="form-row"><label>电话</label><input name="phone"></div>
+    <div class="form-row"><label>地址</label><input name="address"></div>
+    <div class="form-row"><label>账期</label><input name="payment_terms" placeholder="如: 月结30天"></div>
+    <button class="btn" type="submit">保存客户</button>
+  </form>
+</div>

@@ -1,0 +1,93 @@
+<h2>BOM 组成（每个成品由哪些零部件组成）</h2>
+
+<div class="card">
+  <h2>📊 映射检查</h2>
+  <table>
+    <tr>
+      <th>成品总数</th><th>已配置零部件映射</th><th>未配置</th><th>零部件种类</th><th>未映射到任何成品</th>
+    </tr>
+    <tr>
+      <td>{{product_total}} 个</td>
+      <td class="ok">{{mapped_products}} 个</td>
+      <td class="{% if unmapped_products > 0 %}bad{% else %}ok{% endif %}">{{unmapped_products}} 个</td>
+      <td>{{parts_total}} 种</td>
+      <td class="{% if unmapped_parts > 0 %}bad{% else %}ok{% endif %}">{{unmapped_parts}} 种</td>
+    </tr>
+  </table>
+  <p class="muted">映射关系 = 交货扣减零部件、库存页"点击成品查看零部件"、缺料分析、交期测算的数据基础，请保持完整。</p>
+</div>
+
+<div class="card">
+  {% for g in rows %}
+  <h2>📦 {{g.product.name}}（{{g.product.sku}}）</h2>
+  {% if g.items %}
+  <table>
+    <tr><th>零部件</th><th>规格</th><th>单件用量</th><th>单位</th><th>操作</th></tr>
+    {% for it in g.items %}
+    <tr>
+      <td>{{it.part_name}} ({{it.part_sku}})</td>
+      <td>{{it.spec}}</td>
+      <td>{{it.qty_f}}</td>
+      <td>{{it.unit}}</td>
+      <td>
+        <button class="btn mini" onclick="toggleEdit({{it.id}})">✏️ 编辑</button>
+        <form class="inline" method="post" action="/bom/delete">
+          <input type="hidden" name="bom_id" value="{{it.id}}">
+          <button class="btn mini red" type="submit">删除</button>
+        </form>
+      </td>
+    </tr>
+    <tr id="edit-{{it.id}}" class="edit-row" style="display:none">
+      <td colspan="5" style="background:#f8fafc">
+        <form class="inline" method="post" action="/bom/update">
+          <input type="hidden" name="bom_id" value="{{it.id}}">
+          <select name="part_id">
+            {% for p in parts %}
+            <option value="{{p.id}}" {% if p.id == it.part_id %}selected{% endif %}>{{p.name}} ({{p.sku}})</option>
+            {% endfor %}
+          </select>
+          <input name="qty_per_unit" type="number" step="0.01" value="{{it.qty_f}}" style="width:70px"> 个/件
+          <button class="btn mini green" type="submit">保存</button>
+          <button class="btn mini gray" type="button" onclick="toggleEdit({{it.id}})">取消</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="bad">⚠️ 该成品还没有配置零部件组成（BOM），交货时无法扣减零部件。</p>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>➕ 配置 BOM</h2>
+  <form method="post" action="/bom/add">
+    <div class="form-row">
+      <label>成品</label>
+      <select name="product_id">
+        {% for p in products %}
+        <option value="{{p.id}}">{{p.name}} ({{p.sku}})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>零部件</label>
+      <select name="part_id">
+        {% for p in parts %}
+        <option value="{{p.id}}">{{p.name}} ({{p.sku}})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label>单件用量</label><input name="qty_per_unit" type="number" step="0.01" value="1"></div>
+    <button class="btn" type="submit">保存 BOM</button>
+  </form>
+  <p class="muted">例: 1 台「齿轮箱总成」需要 4 个轴承 + 1 个齿轮 + 1 个箱体, 则分别配置用量 4 / 1 / 1。交货时系统按此自动扣减零部件库存。</p>
+</div>
+
+<script>
+function toggleEdit(id) {
+  var el = document.getElementById('edit-' + id);
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+</script>

@@ -1,0 +1,30 @@
+<h2>交货管理（系统自动检查库存是否充足）</h2>
+
+<div class="card">
+  <p class="muted">到达交货时间后, 系统自动检查: ① 成品库存是否够发; ② 组成成品的零部件库存是否够（按 BOM 汇总）。全部充足才允许交货, 交货时自动扣减成品和零部件库存。</p>
+  {% if rows %}
+  <table>
+    <tr><th>订单号</th><th>客户</th><th>要求交货</th><th>状态</th><th>系统检查</th><th>预计最早交货</th><th>交期结论</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><a href="/orders/detail?id={{r.order.id}}">{{r.order.order_no}}</a></td>
+      <td>{{r.order.customer_name}}</td>
+      <td class="{% if r.overdue %}bad{% endif %}">{{r.order.delivery_date}} {% if r.overdue %}(已逾期){% endif %}</td>
+      <td>{{r.order.status_cn}}</td>
+      <td>
+        {% if r.ok %}<span class="ok">✅ 可以交货</span>
+        {% else %}<span class="bad">❌ 库存不足</span>{% endif %}
+      </td>
+      <td>{{r.estimate.estimate_date}}<br><span class="muted">(需 {{r.estimate.days}} 天)</span></td>
+      <td>
+        {% if r.estimate.can_meet %}<span class="ok">✅ 可按期</span>
+        {% else %}<span class="bad">⚠️ 预计延期 {{r.estimate.delay_days}} 天</span>{% endif %}
+      </td>
+      <td><a class="btn green" href="/delivery/confirm?id={{r.order.id}}">交货检查/确认</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">没有待交货的订单。</p>
+  {% endif %}
+</div>

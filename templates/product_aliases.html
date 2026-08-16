@@ -1,0 +1,44 @@
+<h2>件号对照 - {{product.name}}（主件号 {{product.sku}}）</h2>
+
+<div class="card">
+  <p class="muted">📌 同一物料各客户用不同件号识别。本物料以<b>主件号 {{product.sku}}</b> 登记（权重最高）。其他客户件号登记在下面，<b>给该客户下订单时，系统自动带出对应的客户件号</b>。</p>
+  <table>
+    <tr><th>客户</th><th>客户件号</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{% if r.customer_type == 'big' %}<span class="tag big">老客户</span>{% else %}<span class="tag small">散客</span>{% endif %} {{r.customer_name}}</td>
+      <td><b>{{r.customer_part_no}}</b></td>
+      <td>
+        <form class="inline" method="post" action="/products/aliases/delete">
+          <input type="hidden" name="alias_id" value="{{r.id}}">
+          <input type="hidden" name="product_id" value="{{product.id}}">
+          <button class="btn red" type="submit">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    {% if not rows %}
+    <tr><td colspan="3" class="muted">还没有登记其他客户的件号。</td></tr>
+    {% endif %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>➕ 登记客户件号</h2>
+  <form method="post" action="/products/aliases/add">
+    <input type="hidden" name="product_id" value="{{product.id}}">
+    <div class="form-row">
+      <label>客户</label>
+      <select name="customer_id">
+        {% for c in customers %}
+        <option value="{{c.id}}">{{c.name}}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label>客户件号</label><input name="customer_part_no" required placeholder="如 20001"></div>
+    <button class="btn" type="submit">保存对照</button>
+  </form>
+  <p class="muted">例：客户B公司对示例电动电镀外后视镜左侧（主件号 10001）的件号是 20001，在此登记后，客户B的订单会自动带出该件号。</p>
+</div>
+
+<p><a class="btn gray" href="/products">返回成品列表</a></p>
